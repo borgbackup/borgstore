@@ -124,8 +124,7 @@ Use storage on an SFTP server:
 - store: a ``memoryview`` value is copied into a ``bytes`` object first, because
   paramiko does not accept a ``memoryview``.
 - atime / mtime: supported (stamped by the SFTP server's filesystem)
-- hash: runs the hexdigest computation server-side (if server supports check-file).
-  "blake3" is not part of the check-file extension, so it is always computed client-side.
+- hash: computed client-side (the item content is downloaded).
 
 rclone
 ------
