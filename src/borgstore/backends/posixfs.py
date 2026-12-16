@@ -21,7 +21,7 @@ try:
 except ImportError:
     fcntl = None  # not available on Windows
 
-from ._base import BackendBase, ItemInfo, validate_name, validate_value, validate_sources
+from ._base import BackendBase, ItemInfo, validate_name, validate_value, validate_sources, validate_transfer_op
 from .errors import BackendError, BackendAlreadyExists, BackendDoesNotExist, BackendMustNotBeOpen, BackendMustBeOpen
 from .errors import ObjectNotFound, PermissionDenied, QuotaExceeded
 from ..constants import TMP_SUFFIX, QUOTA_STORE_NAME, QUOTA_PERSIST_DELTA, QUOTA_PERSIST_INTERVAL
@@ -354,6 +354,11 @@ class PosixFS(BackendBase):
         except (FileNotFoundError, NotADirectoryError):
             raise ObjectNotFound(name) from None
         return h.hexdigest()
+
+    def transfers_content(self, op: str) -> bool:
+        # hash and defrag work on local files, nothing goes over the network.
+        validate_transfer_op(op)
+        return False
 
     def list(self, name):
         if not self.opened:

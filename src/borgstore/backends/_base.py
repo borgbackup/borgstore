@@ -40,6 +40,15 @@ def validate_value(value: StoreValue) -> StoreValue:
     return value
 
 
+TRANSFER_OPS = ("hash", "defrag")
+
+
+def validate_transfer_op(op: str) -> None:
+    """Validate the operation name given to transfers_content."""
+    if op not in TRANSFER_OPS:
+        raise ValueError(f"op must be one of {TRANSFER_OPS!r}, got {op!r}")
+
+
 def to_bytes(value: StoreValue) -> bytes:
     """Get a bytes object for code that can not deal with a memoryview.
 
@@ -251,6 +260,17 @@ class BackendBase(ABC):
         h = hashing.new(algorithm)
         h.update(self.load(name))
         return h.hexdigest()
+
+    def transfers_content(self, op: str) -> bool:
+        """Return whether operation <op> ("hash" or "defrag") transfers item content.
+
+        "Transfer" means the item content goes over the network between the storage and this
+        client (e.g. hash downloads the item, defrag downloads the source ranges and uploads
+        the target). Callers can use this to decide whether an operation is cheap.
+        """
+        # default: the default implementations of hash and defrag load (and store) the content.
+        validate_transfer_op(op)
+        return True
 
     def quota(self) -> dict:
         """Return quota information: limit and usage in bytes. -1 means not set / not tracked."""

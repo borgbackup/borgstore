@@ -990,6 +990,15 @@ def test_gather(tested_backends, request):
         backend.gather([("test/item1", 0, 1)])
 
 
+def test_transfers_content(tested_backends, request):
+    backend = get_backend_from_fixture(tested_backends, request)
+    expected = not isinstance(backend, (PosixFS, REST))  # sftp, rclone, s3 transfer the content
+    for op in "hash", "defrag":
+        assert backend.transfers_content(op) is expected
+    with pytest.raises(ValueError):
+        backend.transfers_content("load")
+
+
 def test_hash(tested_backends, request):
     backend = get_backend_from_fixture(tested_backends, request)
     with backend:
