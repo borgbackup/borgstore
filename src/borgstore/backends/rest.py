@@ -29,7 +29,8 @@ try:
 except ImportError:
     pass
 
-from ._base import BackendBase, ItemInfo, validate_name, validate_value, validate_sources, StoreValue
+from ._base import BackendBase, ItemInfo, StoreValue
+from ._base import validate_name, validate_value, validate_sources, validate_transfer_op
 from ._utils import make_range_header, ignore_sigint
 from .errors import (
     ObjectNotFound,
@@ -652,6 +653,11 @@ class REST(BackendBase):
         response = self._request("post", self._url(name), params={"cmd": "hash", "algorithm": algorithm})
         self._handle_response(response, name)
         return response.text
+
+    def transfers_content(self, op: str) -> bool:
+        # hash and defrag are computed by the server.
+        validate_transfer_op(op)
+        return False
 
     @with_reconnect
     def _list_entries(self, name: str) -> list:

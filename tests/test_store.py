@@ -558,6 +558,14 @@ def test_stats(posixfs_store_created):
         assert stats["backend_delete_calls"] == 0
 
 
+def test_transfers_content(posixfs_store_created):
+    store = posixfs_store_created
+    assert store.transfers_content("hash") is False
+    assert store.transfers_content("defrag") is False
+    with pytest.raises(ValueError):
+        store.transfers_content("load")
+
+
 def test_quota_no_quota(posixfs_store_created):
     with posixfs_store_created as store:
         q = store.quota()

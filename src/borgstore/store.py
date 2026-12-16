@@ -417,6 +417,17 @@ class Store:
     def quota(self) -> dict:
         return self.backend.quota()
 
+    def transfers_content(self, op: str) -> bool:
+        """
+        return whether operation <op> ("hash" or "defrag") transfers item content between the
+        storage and this client, i.e. whether it is expensive for a remote storage.
+
+        no transfer: posixfs (local file access), rest (computed by the server).
+        transfer: sftp, s3, rclone (hash downloads the item, defrag downloads the source
+        ranges and uploads the target).
+        """
+        return self.backend.transfers_content(op)
+
     @contextmanager
     def _stats_updater(self, key, msg):
         """update call counters and overall times"""
