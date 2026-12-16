@@ -17,7 +17,7 @@ except ImportError:
     requests = None
 
 from ._base import BackendBase, ItemInfo, validate_name, validate_value, StoreValue
-from ._utils import make_range_header, ignore_sigint
+from ._utils import make_range_header, ignore_sigint, redact_rclone_fs
 from .errors import (
     BackendError,
     BackendDoesNotExist,
@@ -182,12 +182,23 @@ class Rclone(BackendBase):
             r = fn(*args, auth=(self.user, self.password), **kwargs)
             if r.status_code in (200, 206):
                 return r
-            elif r.status_code == 404:
-                raise ObjectNotFound(f"Not Found: error {r.status_code}: {r.text}")
-            err = BackendError(f"rclone rc command failed: error {r.status_code}: {r.text}")
+            text = self._error_text(r)
+            if r.status_code == 404:
+                raise ObjectNotFound(f"Not Found: error {r.status_code}: {text}")
+            err = BackendError(f"rclone rc command failed: error {r.status_code}: {text}")
             if r.status_code != 500:
                 break
         raise err
+
+    def _error_text(self, r):
+        """Return the error text of an rclone response, without the remote spec's inline options."""
+        # rclone rc error responses echo the request parameters (including the remote spec) in "input",
+        # so only use the "error" field of a JSON response.
+        try:
+            text = r.json()["error"]
+        except (ValueError, KeyError, TypeError):
+            text = r.text
+        return str(text).replace(self.fs, redact_rclone_fs(self.fs))
 
     def _rpc(self, command, json_input, **kwargs):
         """
@@ -207,7 +218,9 @@ class Rclone(BackendBase):
         with self:
             try:
                 if any(self.list("")):
-                    raise BackendAlreadyExists(f"rclone storage base path exists and isn't empty: {self.fs}")
+                    raise BackendAlreadyExists(
+                        f"rclone storage base path exists and isn't empty: {redact_rclone_fs(self.fs)}"
+                    )
             except ObjectNotFound:
                 pass
             self.mkdir("")
@@ -219,7 +232,7 @@ class Rclone(BackendBase):
         with self:
             info = self.info("")
             if not info.exists:
-                raise BackendDoesNotExist(f"rclone storage base path does not exist: {self.fs}")
+                raise BackendDoesNotExist(f"rclone storage base path does not exist: {redact_rclone_fs(self.fs)}")
             self._rpc("operations/purge", {"fs": self.fs, "remote": ""})
 
     def __enter__(self):

@@ -2,9 +2,43 @@
 Utilities for backend implementations.
 """
 
+import re
 import signal
 import sys
 from typing import Tuple, Optional
+
+
+def redact_rclone_fs(fs: str) -> str:
+    """
+    Return an rclone remote spec for use in messages, without its inline options.
+
+    Inline options ("remote,opt=value,...:path" or ":backend,opt=value,...:path") may hold
+    credentials. Option values can be quoted and then contain any character, so everything
+    after the first comma is replaced, including the path.
+    """
+    m = re.match(r":?[^,:]*,", fs)
+    return m.group() + "***" if m else fs
+
+
+def redact_url(url: str) -> str:
+    """
+    Return a backend URL for use in messages, without credentials.
+
+    The URL may be invalid, so it is not parsed like a backend would parse it. Everything
+    between the scheme and the last "@" (user info, s3/b2 access key and secret) is replaced,
+    and the inline options of an rclone remote spec are removed (see redact_rclone_fs).
+    "file:" URLs are returned unchanged. The scheme is compared case-insensitively, so that
+    e.g. a mistyped "RCLONE:" URL also gets its inline options removed.
+    """
+    m = re.match(r"([A-Za-z][A-Za-z0-9+.-]*):(//)?", url)
+    prefix = m.group() if m else ""
+    scheme = m.group(1).lower() if m else ""
+    rest = url[len(prefix) :]
+    if scheme == "rclone":
+        return prefix + redact_rclone_fs(rest)
+    if scheme == "file" or "@" not in rest:
+        return url
+    return prefix + "***@" + rest.rpartition("@")[2]
 
 
 def make_range_header(offset: int, size: Optional[int] = None, total_size: Optional[int] = None) -> Optional[str]:

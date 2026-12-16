@@ -18,6 +18,7 @@ from .test_backends import blake3, blake3_is_available
 
 from borgstore.constants import ROOTNS
 from borgstore.store import Store, ItemInfo, ObjectNotFound, ReadRangeError
+from borgstore.backends.errors import BackendURLInvalid
 
 CONFIG = {"zero/": {"levels": [0]}, "one/": {"levels": [1]}, "two/": {"levels": [2]}}  # Layout used for most tests
 
@@ -583,3 +584,13 @@ def test_quota_with_quota(tmp_path):
             assert q["usage"] == 1000
     finally:
         store.destroy()
+
+
+@pytest.mark.parametrize("url", ["foo://user:SECRET@host/path", "s4:keyid:SECRET@https://s3.example.com/bucket/path"])
+def test_invalid_url_error_has_no_credentials(url, tmp_path):
+    with pytest.raises(BackendURLInvalid) as exc_info:
+        Store(url=url, config=CONFIG)
+    assert "SECRET" not in str(exc_info.value)
+    with pytest.raises(BackendURLInvalid) as exc_info:
+        Store(url=tmp_path.as_uri(), config=CONFIG, cache_url=url)
+    assert "SECRET" not in str(exc_info.value)

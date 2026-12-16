@@ -22,6 +22,7 @@ import time
 from typing import Generator, Iterator, NamedTuple, Optional
 
 from .utils.nesting import nest, unnest
+from .backends._utils import redact_url
 from .backends._base import ItemInfo, BackendBase, StoreValue, validate_value, validate_sources
 from .backends.errors import ObjectNotFound, NoBackendGiven, BackendURLInvalid, ReadRangeError  # noqa
 from .backends.posixfs import get_file_backend
@@ -233,7 +234,7 @@ class Store:
         if backend is None and url is not None:
             backend = get_backend(url, permissions=permissions)
             if backend is None:
-                raise BackendURLInvalid(f"Invalid or unsupported Backend Storage URL: {url}")
+                raise BackendURLInvalid(f"Invalid or unsupported Backend Storage URL: {redact_url(url)}")
         if backend is None:
             raise NoBackendGiven("You need to give a backend instance or a backend url.")
         self.backend = backend
@@ -255,7 +256,7 @@ class Store:
         if self.cache_backend is None and cache_url is not None:
             self.cache_backend = get_backend(cache_url)
             if self.cache_backend is None:
-                raise BackendURLInvalid(f"Invalid or unsupported Cache Backend URL: {cache_url}")
+                raise BackendURLInvalid(f"Invalid or unsupported Cache Backend URL: {redact_url(cache_url)}")
         self._cache_disabled = False
         # namespace -> CacheIndex, only for namespaces with a max_age or size limit, only while opened.
         self._cache_indexes: dict = {}

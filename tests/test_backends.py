@@ -5,6 +5,7 @@ Generic tests for the backend implementations.
 import array
 import errno
 import hashlib
+import json
 import os
 import sys
 import time
@@ -39,7 +40,7 @@ from borgstore.backends.errors import (
 )
 from borgstore.backends.posixfs import PosixFS, get_file_backend
 from borgstore.backends.sftp import Sftp, get_sftp_backend
-from borgstore.backends.rclone import get_rclone_backend
+from borgstore.backends.rclone import Rclone, get_rclone_backend
 from borgstore.backends.s3 import S3, boto3, get_s3_backend
 from borgstore.backends.rest import REST, get_rest_backend
 from borgstore.constants import ROOTNS
@@ -1064,3 +1065,32 @@ def test_nginx_dispatch(rest1_backend_created, rest2_backend_created):
         assert be1.load(key) == value, "Backend1 content mismatch!"
         with pytest.raises(ObjectNotFound):
             be2.load(key)
+
+
+class _RcloneResponse:
+    def __init__(self, text):
+        self.text = text
+
+    def json(self):
+        return json.loads(self.text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"error": "failed", "input": {"fs": ":s3,secret_access_key=SECRET:bucket/"}, "status": 500}',
+        "failed for :s3,secret_access_key=SECRET:bucket/",
+    ],
+)
+def test_rclone_error_text_has_no_options(text):
+    backend = Rclone(":s3,secret_access_key=SECRET:bucket")
+    error_text = backend._error_text(_RcloneResponse(text))
+    assert "failed" in error_text and "SECRET" not in error_text
+
+
+@pytest.mark.skipif(not rclone_is_available, reason="rclone is not available")
+def test_rclone_base_path_error_has_no_options(tmp_path):
+    backend = get_rclone_backend(f"rclone::local,case_insensitive=false:{tmp_path / 'missing'}")
+    with pytest.raises(BackendDoesNotExist) as exc_info:
+        backend.destroy()
+    assert "case_insensitive" not in str(exc_info.value)
