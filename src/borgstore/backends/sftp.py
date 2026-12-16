@@ -23,7 +23,6 @@ from ._base import BackendBase, ItemInfo, validate_name, validate_value, to_byte
 from .errors import BackendError, BackendMustBeOpen, BackendMustNotBeOpen, BackendDoesNotExist, BackendAlreadyExists
 from .errors import ObjectNotFound
 from ..constants import TMP_SUFFIX
-from ..utils import hashing
 
 logger = logging.getLogger(__name__)
 
@@ -200,7 +199,6 @@ class Sftp(BackendBase):
         self.reconnect_tries = reconnect_tries
         self.reconnect_wait = reconnect_wait
         self.opened = False
-        self.check_file_supported = True
         self.ssh: Optional[paramiko.SSHClient] = None
         self.client: Optional[paramiko.SFTPClient] = None
         if paramiko is None:
@@ -480,35 +478,6 @@ class Sftp(BackendBase):
             self.client.unlink(name)
         except FileNotFoundError:
             raise ObjectNotFound(name) from None
-
-    def _sftp_hash(self, name: str, algorithm: str) -> str | None:
-        # Sadly, as of 2026-03-28, this is not supported by OpenSSH,
-        # but by some less popular SFTP servers.
-        if algorithm == hashing.BLAKE3:
-            # the check-file extension only defines md5 / sha* algorithms. asking for blake3
-            # would just fail and, worse, make us give up on check-file for all later calls.
-            return None
-        if self.check_file_supported:
-            try:
-                with self.client.open(name) as f:
-                    digest = f.check(algorithm)
-                    return digest.hex()
-            except FileNotFoundError:
-                raise ObjectNotFound(name) from None
-            except IOError:
-                # check-file not supported or algorithm not supported
-                self.check_file_supported = False
-        return None
-
-    @with_reconnect
-    def hash(self, name: str, algorithm: str = "sha256") -> str:
-        if not self.opened:
-            raise BackendMustBeOpen()
-        validate_name(name)
-        hexdigest = self._sftp_hash(name, algorithm)
-        if hexdigest is not None:
-            return hexdigest
-        return super().hash(name, algorithm=algorithm)
 
     @with_reconnect(swallow_not_found=True)
     def move(self, curr_name, new_name):
