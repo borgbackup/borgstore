@@ -145,7 +145,7 @@ s3
 
 Use storage on an S3-compliant cloud service:
 
-- URL: ``(s3|b2):[profile|(access_key_id:access_key_secret)@][scheme://hostname[:port]]/bucket/path``
+- URL: ``(s3|b2):[profile|(access_key_id:access_key_secret)@][(http|https)://hostname[:port]]/bucket/path``
 
   The underlying backend is based on ``boto3``, so all standard boto3 authentication methods are supported:
 
@@ -155,7 +155,7 @@ Use storage on an S3-compliant cloud service:
 
   See the `boto3 credentials documentation <https://boto3.amazonaws.com/v1/documentation/api/latest/guide/credentials.html>`_ for more details.
 
-  If you're connecting to **AWS S3**, the ``[schema://hostname[:port]]`` part is optional.
+  If you're connecting to **AWS S3**, the ``[(http|https)://hostname[:port]]`` part is optional.
   Bucket and path are always required.
 
   .. note::

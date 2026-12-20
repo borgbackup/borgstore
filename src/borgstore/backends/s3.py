@@ -22,7 +22,7 @@ def get_s3_backend(url: str):
     """Get S3 backend from URL.
 
     Supports URLs of the form:
-    (s3|b2):[profile|(access_key_id:access_key_secret)@][schema://hostname[:port]]/bucket/path
+    (s3|b2):[profile|(access_key_id:access_key_secret)@][(http|https)://hostname[:port]]/bucket/path
     """
 
     if not url.startswith(("s3:", "b2:")):
@@ -33,7 +33,7 @@ def get_s3_backend(url: str):
             "The S3 backend requires dependencies. Install them with: 'pip install borgstore[s3]'"
         )
 
-    # (s3|b2):[profile|(access_key_id:access_key_secret)@][schema://hostname[:port]]/bucket/path
+    # (s3|b2):[profile|(access_key_id:access_key_secret)@][(http|https)://hostname[:port]]/bucket/path
     s3_regex = r"""
         (?P<s3type>(s3|b2)):
         ((
@@ -42,7 +42,7 @@ def get_s3_backend(url: str):
             (?P<access_key_id>[^:@]+):(?P<access_key_secret>[^@]+)  # access key and secret
         )@)?  # optional authentication
         (
-            (?P<schema>[^:/]+)://
+            (?P<schema>https?)://  # endpoint scheme: http or https
             (?P<hostname>[^:/]+)
             (:(?P<port>\d+))?
         )?  # optional endpoint
