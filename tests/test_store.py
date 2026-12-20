@@ -591,8 +591,18 @@ def test_quota_with_quota(tmp_path):
         store.destroy()
 
 
-@pytest.mark.parametrize("url", ["foo://user:SECRET@host/path", "s4:keyid:SECRET@https://s3.example.com/bucket/path"])
-def test_invalid_url_error_has_no_credentials(url, tmp_path):
+@pytest.mark.parametrize(
+    "url",
+    [
+        "foo://user:SECRET@host/path",
+        "s4:keyid:SECRET@https://s3.example.com/bucket/path",
+        "s3:keyid:SECRET@SECRET@https://s3.example.com/bucket/path",
+    ],
+)
+def test_invalid_url_error_has_no_credentials(url, tmp_path, monkeypatch):
+    from unittest.mock import MagicMock
+
+    monkeypatch.setattr("borgstore.backends.s3.boto3", MagicMock())  # parsing an s3: URL needs boto3
     with pytest.raises(BackendURLInvalid) as exc_info:
         Store(url=url, config=CONFIG)
     assert "SECRET" not in str(exc_info.value)

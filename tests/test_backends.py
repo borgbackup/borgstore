@@ -407,6 +407,38 @@ def test_s3_url(url, bucket, path):
     assert backend.base_path == path + "/"
 
 
+@pytest.mark.parametrize(
+    "url,endpoint_url",
+    [
+        ("s3:/bucket/path", None),
+        ("s3:keyid:secret@http://host:9000/bucket/path", "http://host:9000"),
+        ("s3:profile@https://host/bucket/path", "https://host"),
+    ],
+)
+def test_s3_url_endpoint(url, endpoint_url):
+    from unittest.mock import patch, MagicMock
+
+    with patch("borgstore.backends.s3.boto3", MagicMock()) as boto3_mock:
+        get_s3_backend(url)
+    client = boto3_mock.Session.return_value.client
+    client.assert_called_once()
+    assert client.call_args.kwargs["endpoint_url"] == endpoint_url
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "s3:keyid:secret@ftp://host/bucket/path",  # only http and https are valid endpoint schemes
+        "s3:keyid:sec@ret@https://host/bucket/path",  # "ret@https" is no valid endpoint scheme
+    ],
+)
+def test_s3_url_invalid_endpoint_scheme(url):
+    from unittest.mock import patch, MagicMock
+
+    with patch("borgstore.backends.s3.boto3", MagicMock()):
+        assert get_s3_backend(url) is None
+
+
 def test_flat(tested_backends, request):
     with get_backend_from_fixture(tested_backends, request) as backend:
         k0, v0 = key(0), b"value0"
