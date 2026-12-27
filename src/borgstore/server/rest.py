@@ -570,25 +570,27 @@ class BorgStoreRESTServer(ThreadingHTTPServer):
 
 
 PERMISSION_SHORTCUTS = {
-    # these are for borgbackup, see borg.repository.Repository.__init__
+    # these are for borgbackup, see borg.repository.borg_permissions
     "borgbackup-all": None,  # permissions system will not be used
     "borgbackup-no-delete": {  # mostly no delete, no overwrite
         "": "lr",
         "archives": "lrw",
-        "cache": "lrwWD",  # WD for chunks.<HASH>, last-key-checked, ...
+        "cache": "lrwWD",  # WD for checked-packs, ...
         "config": "lrW",  # W for manifest
-        "data": "lrw",
+        "index": "lrwWD",  # WD for index/<HASH> (merge/compaction of incremental indexes)
         "keys": "lr",
         "locks": "lrwD",  # borg needs to create/delete a shared lock here
+        "packs": "lrw",
     },
     "borgbackup-write-only": {  # mostly no reading
         "": "l",
         "archives": "lw",
-        "cache": "lrwWD",  # read allowed, e.g. for chunks.<HASH> cache
+        "cache": "lrwWD",
         "config": "lrW",  # W for manifest
-        "data": "lw",  # no r!
+        "index": "lrwWD",  # read allowed so that borg can check chunk presence for deduplication
         "keys": "lr",
         "locks": "lrwD",  # borg needs to create/delete a shared lock here
+        "packs": "lw",  # no r!
     },
     "borgbackup-read-only": {"": "lr", "locks": "lrwD"},  # mostly r/o
 }
