@@ -62,12 +62,13 @@ class PosixFS(BackendBase):
     # PosixFS implementation supports precreate = True as well as = False.
     precreate_dirs: bool = False
 
-    def __init__(self, path, *, do_fsync=False, permissions=None, quota=None):
+    def __init__(self, path, *, do_fsync=False, permissions=None, quota=None, drop_cache=False):
         self.base_path = Path(path)
         if not self.base_path.is_absolute():
             raise BackendError(f"path must be an absolute path: {path}")
         self.opened = False
         self.do_fsync = do_fsync  # False = 26x faster, see #10
+        self.drop_cache = drop_cache  # True = drop a file from the OS cache after reading it completely, see #150
         self.permissions = permissions or {}  # name [str] -> granted_permissions [str]
         self.quota_limit = quota  # maximum allowed storage size in bytes, None means unlimited
         self._quota_use = 0  # current tracked storage usage in bytes
@@ -209,6 +210,14 @@ class PosixFS(BackendBase):
                 name=path.name, exists=True, directory=is_dir, size=st.st_size, atime=st.st_atime, mtime=st.st_mtime
             )
 
+    def _drop_file_cache(self, f):
+        """Tell the OS that we do not need the cached contents of the open file f anymore, if drop_cache is enabled."""
+        if self.drop_cache and hasattr(os, "posix_fadvise"):
+            try:
+                os.posix_fadvise(f.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+            except OSError:
+                pass  # this is only an optimization, we already have read the data
+
     def load(self, name, *, size=None, offset=0):
         if not self.opened:
             raise BackendMustBeOpen()
@@ -218,7 +227,10 @@ class PosixFS(BackendBase):
             with path.open("rb") as f:
                 if offset != 0:
                     f.seek(offset, os.SEEK_SET if offset >= 0 else os.SEEK_END)
-                return f.read(-1 if size is None else size)
+                value = f.read(-1 if size is None else size)
+                if offset == 0 and size is None:
+                    self._drop_file_cache(f)
+                return value
         except (FileNotFoundError, NotADirectoryError):
             raise ObjectNotFound(name) from None
 
@@ -351,6 +363,7 @@ class PosixFS(BackendBase):
         try:
             with path.open("rb") as f:
                 h = hashing.file_digest(f, algorithm)
+                self._drop_file_cache(f)
         except (FileNotFoundError, NotADirectoryError):
             raise ObjectNotFound(name) from None
         return h.hexdigest()

@@ -88,6 +88,14 @@ Use storage on a local POSIX filesystem:
       store.open()
       # ...
       store.close()
+- drop_cache: ``PosixFS(path, drop_cache=True)`` tells the OS after loading or
+  hashing a whole object that its cached contents are not needed anymore
+  (``posix_fadvise`` with ``POSIX_FADV_DONTNEED``). This avoids that reading a lot
+  of data once pushes more useful contents out of the OS cache.
+
+  It is off by default and does nothing on platforms without ``posix_fadvise``.
+  Loading a part of an object does not drop anything. Do not use it for a caching
+  backend.
 
 Note:
 
