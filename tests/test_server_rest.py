@@ -22,7 +22,8 @@ from borgstore.constants import DEL_SUFFIX, QUOTA_STORE_NAME
 from borgstore.server.rest import BorgStoreRESTServer
 from borgstore.backends.rest import get_rest_backend
 from borgstore.backends.posixfs import get_file_backend, PosixFS
-from borgstore.backends.errors import ObjectNotFound, BackendAlreadyExists, QuotaExceeded, ReadRangeError
+from borgstore.backends.errors import ObjectNotFound, BackendAlreadyExists, PermissionDenied
+from borgstore.backends.errors import QuotaExceeded, ReadRangeError
 from borgstore.store import get_backend, Store
 
 
@@ -887,3 +888,20 @@ def test_concurrent_requests_share_one_backend_safely(tmp_path):
     finally:
         server.shutdown()
         server.server_close()
+
+
+@pytest.mark.parametrize("shortcut", ["borgbackup-no-delete", "borgbackup-write-only"])
+def test_borgbackup_shortcuts_allow_backup(tmp_path, shortcut):
+    # borg 2 stores packs and chunk indexes while creating an archive
+    from borgstore.server.rest import resolve_permissions
+
+    store_path = tmp_path / "store"
+    backend = PosixFS(store_path, permissions=resolve_permissions(shortcut))
+    store_path.mkdir()
+    with backend:
+        for name in "locks/0123", "packs/0123", "index/0123", "archives/0123":
+            backend.store(name, b"data")
+        with pytest.raises(PermissionDenied):
+            backend.store("packs/0123", b"other")
+        with pytest.raises(PermissionDenied):
+            backend.delete("packs/0123")
