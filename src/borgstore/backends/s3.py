@@ -225,6 +225,7 @@ class S3(BackendBase):
         except self.s3.exceptions.ClientError as e:
             if e.response["Error"]["Code"] == "404":
                 raise ObjectNotFound(name)
+            raise BackendError(f"S3 error: {e}")
 
     def hash(self, name: str, algorithm: str = "sha256") -> str:
         if not self.opened:

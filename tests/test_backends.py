@@ -33,6 +33,7 @@ from borgstore.backends._base import ItemInfo
 from borgstore.backends.errors import (
     BackendAlreadyExists,
     BackendDoesNotExist,
+    BackendError,
     BackendMustBeOpen,
     BackendMustNotBeOpen,
     ObjectNotFound,
@@ -790,6 +791,62 @@ def test_s3_store_memoryview_gives_bytes_to_boto3():
     backend.store("key", memoryview(buffer)[10:30])
     assert put_objects[0]["Body"] == b"0123456789" * 2
     assert type(put_objects[0]["Body"]) is bytes
+
+
+@pytest.mark.skipif(boto3 is None, reason="boto3 is not installed")
+@pytest.mark.parametrize("fail_in", ["head_object", "delete_object"])
+def test_s3_delete_raises_backend_error_on_non_404(fail_in):
+    from botocore.exceptions import ClientError as BotoClientError
+
+    class FakeExceptions:
+        class NoSuchKey(Exception):
+            pass
+
+        ClientError = BotoClientError
+
+    class FakeS3:
+        exceptions = FakeExceptions
+
+        def head_object(self, **kwargs):
+            if fail_in == "head_object":
+                raise BotoClientError({"Error": {"Code": "403", "Message": "Forbidden"}}, "HeadObject")
+            return {"ContentLength": 5}
+
+        def delete_object(self, **kwargs):
+            if fail_in == "delete_object":
+                raise BotoClientError({"Error": {"Code": "403", "Message": "Forbidden"}}, "DeleteObject")
+
+    backend = S3(bucket="bucket", path="/path", is_b2=False)
+    backend.opened = True
+    backend.s3 = FakeS3()
+    with pytest.raises(BackendError, match="S3 error:.*403"):
+        backend.delete("key")
+
+
+@pytest.mark.skipif(boto3 is None, reason="boto3 is not installed")
+def test_s3_delete_raises_object_not_found_on_404():
+    from botocore.exceptions import ClientError as BotoClientError
+
+    class FakeExceptions:
+        class NoSuchKey(Exception):
+            pass
+
+        ClientError = BotoClientError
+
+    class FakeS3:
+        exceptions = FakeExceptions
+
+        def head_object(self, **kwargs):
+            raise BotoClientError({"Error": {"Code": "404", "Message": "Not Found"}}, "HeadObject")
+
+        def delete_object(self, **kwargs):
+            raise AssertionError("delete_object must not be called when head_object returns 404")
+
+    backend = S3(bucket="bucket", path="/path", is_b2=False)
+    backend.opened = True
+    backend.s3 = FakeS3()
+    with pytest.raises(ObjectNotFound):
+        backend.delete("key")
 
 
 def test_load_partial(tested_backends, request):
